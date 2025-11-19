@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptoView - Real-time Price Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 50px;
+            animation: fadeInDown 0.8s ease;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            letter-spacing: -2px;
+        }
+
+        .subtitle {
+            color: #a0aec0;
+            font-size: 1.1rem;
+            font-weight: 300;
+        }
+
+        .failure-toggle-container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 25px 35px;
+            margin-bottom: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            animation: fadeIn 1s ease;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .toggle-label {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 70px;
+            height: 36px;
+            cursor: pointer;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 34px;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 3px;
+            bottom: 3px;
+            background: white;
+            border-radius: 50%;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        input:checked + .slider {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-color: transparent;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(34px);
+        }
+
+        .crash-banner {
+            position: fixed;
+            top: -200px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+            padding: 25px 40px;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(255, 65, 108, 0.4);
+            z-index: 1000;
+            max-width: 600px;
+            width: 90%;
+            transition: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .crash-banner.show {
+            top: 30px;
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(-50%) rotate(0deg); }
+            25% { transform: translateX(-50%) rotate(-2deg); }
+            75% { transform: translateX(-50%) rotate(2deg); }
+        }
+
+        .crash-banner-content {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .crash-icon {
+            font-size: 2rem;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .crash-text h3 {
+            font-size: 1.2rem;
+            margin-bottom: 5px;
+            font-weight: 700;
+        }
+
+        .crash-text p {
+            font-size: 0.95rem;
+            opacity: 0.9;
+        }
+
+        .crypto-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            animation: fadeInUp 1s ease;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .crypto-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 30px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .crypto-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+        }
+
+        .crypto-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .crypto-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .crypto-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .crypto-name {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .crypto-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.2) 100%);
+        }
+
+        .crypto-info h3 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+
+        .crypto-symbol {
+            color: #a0aec0;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .crypto-change {
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .crypto-change.positive {
+            background: rgba(72, 187, 120, 0.2);
+            color: #48bb78;
+        }
+
+        .crypto-change.negative {
+            background: rgba(245, 101, 101, 0.2);
+            color: #f56565;
+        }
+
+        .crypto-price {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .crypto-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .detail-item {
+            background: rgba(255, 255, 255, 0.03);
+            padding: 12px;
+            border-radius: 12px;
+        }
+
+        .detail-label {
+            color: #a0aec0;
+            font-size: 0.85rem;
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .loading-skeleton {
+            animation: shimmer 1.5s infinite;
+            background: linear-gradient(90deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 100%);
+            background-size: 200% 100%;
+            border-radius: 8px;
+            height: 20px;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .refresh-btn {
+            display: block;
+            margin: 40px auto 0;
+            padding: 16px 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 16px;
+            color: white;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);
+        }
+
+        .refresh-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(102, 126, 234, 0.4);
+        }
+
+        .refresh-btn:active {
+            transform: translateY(0);
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 60px;
+            color: #a0aec0;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="stars" id="stars"></div>
+
+    <div class="container">
+        <header>
+            <h1>CryptoView</h1>
+            <p class="subtitle">Real-time cryptocurrency price tracking</p>
+        </header>
+
+        <div class="failure-toggle-container">
+            <span class="toggle-label">🔧 Network Failure Simulation</span>
+            <label class="toggle-switch">
+                <input type="checkbox" id="failureToggle">
+                <span class="slider"></span>
+            </label>
+            <span class="toggle-label" id="toggleStatus">OFF</span>
+        </div>
+
+        <div class="crash-banner" id="crashBanner">
+            <div class="crash-banner-content">
+                <div class="crash-icon">⚠️</div>
+                <div class="crash-text">
+                    <h3>Network Failure Detected</h3>
+                    <p id="errorMessage">Request timed out - Unable to reach crypto API</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="crypto-grid" id="cryptoGrid"></div>
+
+        <button class="refresh-btn" id="refreshBtn">↻ Refresh Prices</button>
+
+        <div class="footer">
+            <p>⚡ Powered by simulated crypto data • Network failure simulation active</p>
+        </div>
+    </div>
+
+    <script>
+        // Create starry background
+        function createStars() {
+            const starsContainer = document.getElementById('stars');
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 3 + 's';
+                starsContainer.appendChild(star);
+            }
+        }
+        createStars();
+
+        const cryptoData = [
+            { name: 'Bitcoin', symbol: 'BTC', icon: '₿', price: 43567.89, change: 5.23, volume: '28.5B', marketCap: '852B' },
+            { name: 'Ethereum', symbol: 'ETH', icon: 'Ξ', price: 2234.56, change: -2.45, volume: '15.2B', marketCap: '268B' },
+            { name: 'Cardano', symbol: 'ADA', icon: '₳', price: 0.5432, change: 8.91, volume: '1.8B', marketCap: '19.2B' },
+            { name: 'Solana', symbol: 'SOL', icon: '◎', price: 98.76, change: 12.34, volume: '2.4B', marketCap: '42.1B' }
+        ];
+
+        let failureMode = false;
+        const toggle = document.getElementById('failureToggle');
+        const toggleStatus = document.getElementById('toggleStatus');
+        const crashBanner = document.getElementById('crashBanner');
+        const errorMessage = document.getElementById('errorMessage');
+        const cryptoGrid = document.getElementById('cryptoGrid');
+        const refreshBtn = document.getElementById('refreshBtn');
+
+        toggle.addEventListener('change', function() {
+            failureMode = this.checked;
+            toggleStatus.textContent = failureMode ? 'ON' : 'OFF';
+            toggleStatus.style.color = failureMode ? '#f5576c' : '#e2e8f0';
+        });
+
+        function showCrashBanner(message, errorType) {
+            errorMessage.textContent = message;
+            crashBanner.classList.add('show');
+            setTimeout(() => {
+                crashBanner.classList.remove('show');
+            }, 5000);
+        }
+
+        function logError(logData) {
+            console.log(JSON.stringify(logData, null, 2));
+        }
+
+        async function fetchCryptoData() {
+            const startTime = Date.now();
+            const correlationId = 'req_' + Math.random().toString(36).substr(2, 9);
+            
+            cryptoGrid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 40px;"><div class="loading-skeleton" style="width: 200px; height: 40px; margin: 0 auto;"></div></div>';
+
+            if (failureMode) {
+                const failureType = Math.random() > 0.5 ? 'timeout' : '503';
+                
+                if (failureType === 'timeout') {
+                    await new Promise(resolve => setTimeout(resolve, 8000));
+                    const latency = Date.now() - startTime;
+                    
+                    const logData = {
+                        timestamp: new Date().toISOString(),
+                        correlationId: correlationId,
+                        url: 'https://api.cryptoview.io/v1/prices',
+                        method: 'GET',
+                        latencyMs: latency,
+                        statusOrReason: 'TIMEOUT',
+                        errorCode: 'NET_TIMEOUT',
+                        clientTimeout: 5000,
+                        message: 'Request exceeded client timeout threshold'
+                    };
+                    
+                    logError(logData);
+                    showCrashBanner('Network failure: Request timed out (8000ms > 5000ms timeout)', 'timeout');
+                    renderEmptyState('timeout');
+                } else {
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                    const latency = Date.now() - startTime;
+                    
+                    const logData = {
+                        timestamp: new Date().toISOString(),
+                        correlationId: correlationId,
+                        url: 'https://api.cryptoview.io/v1/prices',
+                        method: 'GET',
+                        latencyMs: latency,
+                        statusOrReason: '503',
+                        errorCode: 'NET_503',
+                        message: 'Service Unavailable - Upstream server temporarily overloaded'
+                    };
+                    
+                    logError(logData);
+                    showCrashBanner('Network failure: 503 Service Unavailable - API temporarily down', '503');
+                    renderEmptyState('503');
+                }
+            } else {
+                await new Promise(resolve => setTimeout(resolve, 800));
+                const latency = Date.now() - startTime;
+                
+                const logData = {
+                    timestamp: new Date().toISOString(),
+                    correlationId: correlationId,
+                    url: 'https://api.cryptoview.io/v1/prices',
+                    method: 'GET',
+                    latencyMs: latency,
+                    statusOrReason: '200',
+                    statusCode: 200,
+                    message: 'SUCCESS'
+                };
+                
+                logError(logData);
+                renderCryptoCards();
+            }
+        }
+
+        function renderEmptyState(type) {
+            const emoji = type === 'timeout' ? '⏱️' : '🔴';
+            const message = type === 'timeout' ? 'Connection Timeout' : 'Service Unavailable';
+            
+            cryptoGrid.innerHTML = `
+                <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px;">
+                    <div style="font-size: 4rem; margin-bottom: 20px;">${emoji}</div>
+                    <h2 style="font-size: 2rem; margin-bottom: 10px;">${message}</h2>
+                    <p style="color: #a0aec0; font-size: 1.1rem;">Unable to fetch cryptocurrency data. Check console for detailed logs.</p>
+                </div>
+            `;
+        }
+
+        function renderCryptoCards() {
+            cryptoGrid.innerHTML = cryptoData.map(crypto => `
+                <div class="crypto-card">
+                    <div class="crypto-header">
+                        <div class="crypto-name">
+                            <div class="crypto-icon">${crypto.icon}</div>
+                            <div class="crypto-info">
+                                <h3>${crypto.name}</h3>
+                                <span class="crypto-symbol">${crypto.symbol}</span>
+                            </div>
+                        </div>
+                        <div class="crypto-change ${crypto.change > 0 ? 'positive' : 'negative'}">
+                            ${crypto.change > 0 ? '↑' : '↓'} ${Math.abs(crypto.change)}%
+                        </div>
+                    </div>
+                    <div class="crypto-price">$${crypto.price.toLocaleString()}</div>
+                    <div class="crypto-details">
+                        <div class="detail-item">
+                            <div class="detail-label">Volume (24h)</div>
+                            <div class="detail-value">$${crypto.volume}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Market Cap</div>
+                            <div class="detail-value">$${crypto.marketCap}</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        refreshBtn.addEventListener('click', fetchCryptoData);
+
+        // Initial load
+        fetchCryptoData();
+    </script>
+</body>
+</html>
